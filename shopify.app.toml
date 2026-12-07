@@ -57,3 +57,7 @@ access.admin = "merchant_read"
 type = "number_integer"
 name = "GD B2B Min Qty"
 access.admin = "merchant_read"
+
+[network_access]
+allowed_sources = []
+allowed_navigation_hosts = []
