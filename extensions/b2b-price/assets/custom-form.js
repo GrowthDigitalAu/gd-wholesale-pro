@@ -3,25 +3,54 @@
 
     
     window.GDCustomForm = {
-        init: function(blockId, formId) {
-            const container = document.getElementById('gd-custom-form-' + blockId);
-        
-            if (!formId) {
+        initAll: function(root) {
+            const scope = root && typeof root.querySelectorAll === 'function' ? root : document;
+            scope.querySelectorAll('[data-gd-custom-form]').forEach((container) => {
+                const blockId = container.dataset.blockId || container.id.replace('gd-custom-form-', '');
+                const formId = (container.dataset.formId || '').trim();
+                this.init(blockId, formId, container);
+            });
+        },
+
+        init: function(blockId, formId, targetContainer) {
+            const container = targetContainer || document.getElementById('gd-custom-form-' + blockId);
+            if (!container) return;
+
+            const normalizedFormId = String(formId ?? container.dataset.formId ?? '').trim();
+            if (!normalizedFormId) {
+              container.dataset.gdFormInitialized = '__empty__';
               container.innerHTML = '<div class="gd-form-message gd-form-error">Please enter a valid Form ID in the block settings.</div>';
               return;
             }
-        
-            this.fetchForm(container, formId);
+
+            if (container.dataset.gdFormInitialized === normalizedFormId || container.dataset.gdFormLoading === 'true') {
+              return;
+            }
+
+            this.fetchForm(container, normalizedFormId);
         },
 
         fetchForm: async function(container, formId) {
+            container.dataset.gdFormLoading = 'true';
             try {
-                const res = await fetch(`/apps/proxy/forms?id=${formId}`);
-                if (!res.ok) throw new Error('Failed to load form');
+                const res = await fetch(`/apps/proxy/forms?id=${encodeURIComponent(formId)}`);
+                if (!res.ok) {
+                    let message = 'Failed to load form';
+                    try {
+                        const errData = await res.json();
+                        if (errData && errData.error) message = errData.error;
+                    } catch (_) {
+                        // Fall back to the default error message for non-JSON responses.
+                    }
+                    throw new Error(message);
+                }
                 const data = await res.json();
                 this.renderForm(container, data);
+                container.dataset.gdFormInitialized = formId;
             } catch (err) {
                 container.innerHTML = `<div class="gd-form-message gd-form-error">Error loading form: ${err.message}</div>`;
+            } finally {
+                delete container.dataset.gdFormLoading;
             }
         },
 
@@ -458,4 +487,22 @@
             container.appendChild(formEl);
         }
     };
+
+    function initAllCustomForms() {
+        if (window.GDCustomForm) {
+            window.GDCustomForm.initAll(document);
+        }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initAllCustomForms);
+    } else {
+        initAllCustomForms();
+    }
+
+    document.addEventListener('shopify:section:load', function(event) {
+        if (window.GDCustomForm) {
+            window.GDCustomForm.initAll(event.target || document);
+        }
+    });
   })();

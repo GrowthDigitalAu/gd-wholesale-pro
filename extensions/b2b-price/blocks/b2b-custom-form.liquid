@@ -52,16 +52,28 @@
   <div
     id="gd-custom-form-{{ block.id }}"
     class="gd-custom-form-wrapper"
+    data-gd-custom-form
+    data-block-id="{{ block.id }}"
+    data-form-id="{{ block.settings.form_id | strip | escape }}"
     style="background-color: {{ block.settings.bg_color }}; padding: {{ block.settings.padding }}px 20px;"
+    {{ block.shopify_attributes }}
   >
     <div class="gd-form-loading">Loading form...</div>
   </div>
 
   <script>
-    document.addEventListener('DOMContentLoaded', function () {
-      if (window.GDCustomForm) {
-        window.GDCustomForm.init('{{ block.id }}', '{{ block.settings.form_id }}');
+    (function () {
+      function bootCustomForm() {
+        if (window.GDCustomForm) {
+          window.GDCustomForm.init('{{ block.id }}', '{{ block.settings.form_id | strip | escape }}');
+        }
       }
-    });
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootCustomForm);
+      } else {
+        bootCustomForm();
+      }
+    })();
   </script>
 {% endif %}
